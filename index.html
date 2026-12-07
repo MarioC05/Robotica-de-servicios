@@ -17,6 +17,7 @@
         <li><a href="#practica2">P2. Drone Rescue People</a></li>
         <li><a href="#practica3">P3. Autoparking</a></li>
         <li><a href="#practica4">P4. Amazon Warehouse</a></li>
+        <li><a href="#practica5">P5. MonteCarlo laser-based localitation</a></li>
     </ul>
     
     <h2 id="practica1">P1. Localized Vacuum Cleaner</h2>
@@ -195,6 +196,65 @@
     <h3>Video ackerman</h3>
     <video controls width="800">
         <source src="Videos/warehouse_a.mp4" type="video/mp4">
+        Tu navegador no puede reproducir este vídeo.
+    </video>
+        <h2 id="practica5">P5. MonteCarlo laser-based localitation</h2>
+    <h3>Objetivos</h3>
+    <p>
+        En esta práctica, debemos implementar un algoritmo de localización para un robot aspiradora basado en un filtro de partículas y usando un laser del tipo lidar.
+    </p>
+    <h3>Solución propuesta</h3>
+    <p>
+        En este algoritmo usaremos partículas, cada una de las cuales representan una posible posición del robot. Cada una de estas partículas tiene 4 valores. Los 2 primeros representan las coordenadas x e y del
+        robot, el tercero representa el yaw y el cuarto es el peso, que muestra las probabilidades de que la párticula represnte fielmente el estado real del robot respecto a las otras partículas. Como inicialmente
+        no tenemos ninguna evidencia de dónde puede estar la aspiradora, repartimos una gran cantidad de párticulas con valores aleatorios (excepto el peso, que es uniforme) por todos los espacios libres del mapa,
+        es decir, que no esten dentro de obstáculos. Partiendo de esa población inicial, pasaremos una serie de filtros para actualizar el peso de las párticulas, reducir su número, y poco a poco quedarnos con solo
+        con las párticulas más probables y así estimando la posición real de la aspiradora. Como necesitamos diversidad de mediciones para estimar con certeca las coordenadas reales, el robot se estará moviendo de
+        forma aleatoria por el mapa, yendo hacia delante hasta detectar un obstáculo con el laser, en cuyo caso irá hacia atrás y girará un ángulo aleatorio antes de proseguir su camino. Para que al algoritmo le de
+        tiempo a recibir varias mediciones, no pasaremos los filtros en cada ciclo, si no que los haremos cada medio segundo. Los filtros son los siguientes.
+    </p>  
+    <p>
+        <b>MOVIMIENTO</b>: Al moverse el robot, tambien lo harán las párticulas. Calcularemos con odometría la distancia recorrida y los ángulos girados desde la última vez que se midió y aplicaremos los mismos
+        cambios a las partículas que intentan representar al robot. De esta manera, aunque varias partículas diferentes puedan explicar muy bien el estado del robot en un sitio y momento concreto, si no puede 
+        explicarlo tras un desplazamiento, podemos descartarlas. Por supuesto, al usar odometría, tenemos riesgo de sufrir ruido en las mediciones. Para compensarlo, le aplicaremos tambien un ruido aleatorio al
+        movimiento de las partículas que será proporcional a la distancia recorrida, ya que cuanto más espacio recorramos más probable es que nos desviemos. El peso de las partículas no se toca en este filtro.
+    </p>  
+    <p>
+        <b>LASER</b>: Este es seguramente el filtro más importante. El laser lidar nos indica la distancia hasta el obstáculo más cercano en 360 grados alrededor del robot. La lógica nos dice que una partícula que
+        pueda represntar fielmente la posición de la aspiradora debe tener también obstáculos a aproximadamente la misma distancia en aproximadamente los mismos ángulos. Como tenemos muchas mediciones del laser y
+        muchas partículas, necesitamos una manera eficiente de comprobarlo. Por eso usaremos un modelo probabilístico. Primero, calcularemos los puntos dónde se han detectado obstáculos respecto al robot y cogeremos
+        solo 1/5 de esos puntos para ser más eficientes. Segundo, por cada partícula, comprobaremos la distancia de los puntos antes mencionados hasta el obstáculo más cercano. Para ello, hemos hecho previamente un
+        mapa dónde cada pixel muestra la distancia en pixeles hasta el espacio vacio más cercano sumado a la distancia al espacio ocupado más cercano. Hacemos esto porque una detección del laser siempres se hace en
+        el limite entre el obstáculo detectado y el espacio libre por dónde ha viajado el laser. Tercero, cogeremos todos los valores obtenidos de los puntos en el mapa de obstáculos y actualizaremos el peso de cada
+        partícula. Si los valores del mapa son bajos, signifca que la párticula concuerda con las mediciones del laser y su peso subirá. Para hacer estos cálculos, al estar trabajando con valores pequeños entre 0 y
+        1, usaremos logaritmos para así evitar problemas. Por último, normalizaremos todos los pesos para que el sumatorio sea 1. Tras esto, nos quedaremos con las mismas párticulas en la misma posición, pero con
+        varias de ellas teniendo un peso considerable respecto a otras, pues han sabido explicar mejor las mediciones del laser.
+    </p>  
+    <p>
+        <b>REMUESTREO</b>: Una vez tengamos evidencias claras de que partículas son mejores que otras, tenemos que crear una nueva población de partículas según el peso calculado. Para ello, primero, adaptaremos el
+        número de partículas que usamos según las que realmente necesitamos para mostrar nuestras predicciones. Calcularemos cuanto se separan las partículas de grandes pesos entre ellas, ya que partículas muy juntas
+        se pueden expresar como una sola, y así sacaremos el número de descendientes en la nueva población. Una vez lo tengamos, por cada nueva partícula, crearemos un número aleatorio y veremos a que partícula del
+        muestreo anterior se corresponde en el sumatorio de posibilidades para copiarla. Así, las partículas con grandes pesos tendrán más descendientes que las de menores pesos. Aún así, la aleatoriedad nos permite 
+        no eliminar directamente todas las partículas de pesos bajos, para que los errores del laser o la odometría no impacten demasiado en el filtro y todo sea más progresivo. Este último filtro no lo ejecutaremos
+        siempre que ejcutemos los demás, pues solo tiene sentido si hay partículas con una diferencia de peso considerable. Para evaluar esta condición, calcularemos el ESS (effective sample size). Ese número
+        representa que cantidad de partículas poseen la mayoria del peso total y, comparado con el total de partículas, nos indica si debemos realizar el remuestreo. Tras todo esto, volveremos a tener partículas
+        con un peso uniforme, pero menos y más concentradas en los lugares dónde es más probable que se encuentre el robot.
+    </p>  
+    <p>
+        Tras realizar este ciclo de 3 filtros varias veces con detecciones del laser diferentes, deberiamos obtener un único grupo formado por el mínimo número de partículas posibles cuya media de coordenadas se
+        acercará mucho a la posición real del robot, es decir, que las partículas han convergido. Aún así, debido a la aleatoriedad del algoritmo y al ruido del robot, es posible que las partículas que representaban
+        bien al robot se borren por error, causando que la población degenere. Esto significa que, al calcular el algoritmo los pesos respecto a otras partículas existentes, si no hay ninguna que explique las
+        mediciones al 100%, las partículas acabarán convergiendo en el grupo menos malo. Para saber cuando esto ha ocurrido, calcularemos en el filtro del laser, antes de normalizar los pesos, si las partículas que
+        mejor explican las mediciones del laser realmente lo explican bien o solo lo parece comparado con las demás partículas. Si el valor resultante es demasiado bajo, supondremos que la población ha dgenerado y
+        voleremos ha lanzar partículas aleatoriamente como al principio.
+    <p>
+        Como último apunte, la función de WebGUI para mostrar partículas les da una grado de transparencia según su peso, siendo casi indistingibles la mayoria. Esto tiene lógica, pero para comprobar si el proceso 
+        del algoritmo es correcto, no es del todo conveniento. Por eso he creado una función que antes de visualizar las partículas, crea una copia con todos los pesos de valor 1, para que se puedan ver del todo.
+    </p>
+    </p>
+    <h3>Video</h3>
+    <video controls width="800">
+        <source src="Videos/laser_loc.mp4" type="video/mp4">
         Tu navegador no puede reproducir este vídeo.
     </video>
 </body>
