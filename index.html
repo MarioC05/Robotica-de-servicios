@@ -18,6 +18,7 @@
         <li><a href="#practica3">P3. Autoparking</a></li>
         <li><a href="#practica4">P4. Amazon Warehouse</a></li>
         <li><a href="#practica5">P5. MonteCarlo laser-based localitation</a></li>
+        <li><a href="#practica6">P6. End to End Visual Control</a></li>
     </ul>
     
     <h2 id="practica1">P1. Localized Vacuum Cleaner</h2>
@@ -257,5 +258,235 @@
         <source src="Videos/laser_loc.mp4" type="video/mp4">
         Tu navegador no puede reproducir este vídeo.
     </video>
+    <h2 id="practica6">P6. End to End Visual Control</h2>
+    <h3>Objetivos</h3>
+    <p>
+        En esta práctica, trataremos de guiar a un coche de carreras por una linea de un circuito usando DeepLearning.
+    </p>
+    <h3>Solución propuesta</h3>
+    <p>
+        Para aplicar DeepLearning, en vez de programar un algoritmo normal, entrenaremos un modelo neuronal que nos de una velocidad lineal y una velocidad angular según una imagen que le pasemos. Para ello, hemos
+        realizado un programa que entrenará dicho modelo a partir de un dataset del mismo coche conducido por un algoritmo experto (imitation learning). La red neuronal es una Convolutional Neural Network (CNN) basada
+        en PilonNet. Ahora explicaremos algunas particularidades del programa de entrenamiento:
+    </p>  
+    <p>
+        <b>PARÁMETROS</b>: Primero, para facilitar el procesamiento de las imagenes, cortamos la mitad superior de todas las imagenes del dataset, pues normalmente esa parte no muestra la carretera y no nos da
+        información importante. Además, hemos escalado todas las imagenes a 200x26 pixeles, pues son muy simples y les sobra resolución. Pasando ahora con los hiperparámetros de la red neuronal, hemos puesto elegido
+        un learning rate de 0.001 (para que no ajuste demasiado rápido los pesos), un tamaño de batch de 64 imagenes (para que procese las imagenes en grupos) y una cantidad máxima de épocas de 100, con 10 épocas
+        de paciencia. Esto quiere decir que dará el modelo por entrenado si llega a 100 épocas o si en las últimas 10 épocas el error del modelo no ha mejorado lo suficiente.
+    </p>  
+    <p>
+        <b>ESPEJEADO Y BALANCEO</b>: Al ser el funcionamiento del coche símetrico, es decir, que responderá a un giro a la izquierda de la misma manera a la que respondería ese giro a la derecha pero con el signo
+        invertido, una forma fácil de mejorar el dataset es duplicar todas las imagenes con una w mayor a cierto umbral (giros) y añadirlas al dataset pero invirtiendo la imagen y su w asociada. Esto es útil porque en
+        la mayoría de circuitos dónde entrenamos predominan los giros a la derecha. Otra forma de mejorar el dataset es balanceando las clases. Esto quiere decir que dividimos los datos en 3 clases según su w: 
+        movimiento recto, giro y giro grande. Observamos que clase es la menos dominante y descartamos imagenes de otras clases hasta que todas las clases tengan un número de miembros similares. Esto sirve para que 
+        no se centre solo en realizar el movimiento más dominante (seguramente, ir recto). No distinguimos el giro en izquierda y derecha porque tras el espejeado suponemos que habrá la misma cantidad de ambos.
+    </p>  
+    <p>
+        <b>DIVISIÓN</b>: Todo el dataset se divide en 3 grupos: train, validation y test. En train es dónde realmente entrenamos el modelo neuronal, mientras que validation nos indica si el modelo ha mejorado tras 
+        cada época con unos datos no involucrados en el entrenamiento. Solo probamos el modelo con los datos de test una vez finalizado el modelo, para así no tener una opinión sesgada de si se ha entrenado corretamente
+    </p>  
+    <p>
+        <b>DATA AUGMENTATION</b>: Con el fin de aumentar la robustez del modelo, en cada época aplicamos ligeros cambios a algunas imagenes de forma aleatoria. Entre estos cambios se incluyen cosas como aumentar y
+        reducir el brillo de algunas imagenes o rotarlas ligeramente. Esto se hace para que el modelo se pueda usar en coches con distintas condiciones y que no se habitue a las imagenes con las que ha sido entrenado.
+    </p>  
+    <h3>Datasets y modelos</h3>
+    <p>
+        <b>DATASET INTERNET</b>: Este es el primer dataset con el que entrené el modelo y fue proporcionado por el profesor. Es lento pero muy bien formado y con bastante variedad.
+        <a href="datset.zip" download>
+            Descargar dataset
+        </a>
+    </p>
+    <p>
+        Este es el resultado del modelo sin balancear. Tiene un error considerablemente bajo, por lo que podemos suponer que el modelo es muy funcional:
+        <table border="1">
+        <thead>
+            <tr>
+                <th>Tipo de dato</th>
+                <th>Métrica</th>
+                <th>Resultado</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Entrenamiento</td>
+                <td>Época</td>
+                <td>60</td>
+            </tr>
+            <tr>
+                <td>Entrenamiento</td>
+                <td>Train</td>
+                <td>0.0265</td>
+            </tr>
+            <tr>
+                <td>Entrenamiento</td>
+                <td>Validación</td>
+                <td>0.0261</td>
+            </tr>
+            <tr>
+                <td>Velocidad lineal (v)</td>
+                <td>MSE</td>
+                <td>0.0371</td>
+            </tr>
+            <tr>
+                <td>Velocidad lineal (v)</td>
+                <td>MAE</td>
+                <td>0.0860</td>
+            </tr>
+            <tr>
+                <td>Velocidad lineal (v)</td>
+                <td>R²</td>
+                <td>0.9623</td>
+            </tr>
+            <tr>
+                <td>Velocidad angular (w)</td>
+                <td>MSE</td>
+                <td>0.0115</td>
+            </tr>
+            <tr>
+                <td>Velocidad angular (w)</td>
+                <td>MAE</td>
+                <td>0.0728</td>
+            </tr>
+            <tr>
+                <td>Velocidad angular (w)</td>
+                <td>R²</td>
+                <td>0.9857</td>
+            </tr>
+        </tbody>
+        </table>
+    </p>
+    <video controls width="800">
+        <source src="Videos/og_video.mp4" type="video/mp4">
+        Tu navegador no puede reproducir este vídeo.
+    </video>
+    <p>
+        En este modelo se ha usado balanceo. Parece que el error es mayor que el anterior, segurmanete porque el dataset original estaba ya bastante bien balanceado:
+        <table border="1">
+        <thead>
+            <tr>
+                <th>Tipo de dato</th>
+                <th>Métrica</th>
+                <th>Resultado</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Entrenamiento</td>
+                <td>Época</td>
+                <td>60</td>
+            </tr>
+            <tr>
+                <td>Entrenamiento</td>
+                <td>Train</td>
+                <td>0.0320</td>
+            </tr>
+            <tr>
+                <td>Entrenamiento</td>
+                <td>Validación</td>
+                <td>0.0431</td>
+            </tr>
+            <tr>
+                <td>Velocidad lineal (v)</td>
+                <td>MSE</td>
+                <td>0.0505</td>
+            </tr>
+            <tr>
+                <td>Velocidad lineal (v)</td>
+                <td>MAE</td>
+                <td>0.0999</td>
+            </tr>
+            <tr>
+                <td>Velocidad lineal (v)</td>
+                <td>R²</td>
+                <td>0.9487</td>
+            </tr>
+            <tr>
+                <td>Velocidad angular (w)</td>
+                <td>MSE</td>
+                <td>0.0127</td>
+            </tr>
+            <tr>
+                <td>Velocidad angular (w)</td>
+                <td>MAE</td>
+                <td>0.0790</td>
+            </tr>
+            <tr>
+                <td>Velocidad angular (w)</td>
+                <td>R²</td>
+                <td>0.9841</td>
+            </tr>
+        </tbody>
+        </table>
+    </p>
+    <video controls width="800">
+        <source src="Videos/og_video_b.mp4" type="video/mp4">
+        Tu navegador no puede reproducir este vídeo.
+    </video>
+
+    <p>
+        <b>MI DATASET</b>: Este dataset ha sido obtenido usando como experto el código de siguelineas visual realizado en una práctica anterior. Todos los datos han sido obtenidos en diferentes circuitos para
+        aumentar la variedad de estos.
+        <a href="my_datset1.zip" download>
+            Descargar my_dataset1
+        </a>
+    </p>
+    <p>
+        Este es el resultado del modelo sin balancear. El error parece alto, y es debido a que el código del experto tiene en cuenta cosas como el error previo para calcular la v y la w, cosa que el modelo no contempla,
+        por lo que en el dataset se pueden encontrar supuestas contradicciones. Aún así, como se puede comprobar en el video, el funcionamiento del modelo sigue siendo correcto y funciona con una rapidez comparable a la
+        del experto:
+       <table border="1">
+        <thead>
+            <tr>
+                <th>Tipo de dato</th>
+                <th>Métrica</th>
+                <th>Resultado</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr><td>Entrenamiento</td><td>Época</td><td>75</td></tr>
+            <tr><td>Entrenamiento</td><td>Train</td><td>0.2523</td></tr>
+            <tr><td>Entrenamiento</td><td>Validación</td><td>0.2037</td></tr>
+            <tr><td>Velocidad lineal (v)</td><td>MSE</td><td>0.0220</td></tr>
+            <tr><td>Velocidad lineal (v)</td><td>MAE</td><td>0.0796</td></tr>
+            <tr><td>Velocidad lineal (v)</td><td>R²</td><td>0.9602</td></tr>
+            <tr><td>Velocidad angular (w)</td><td>MSE</td><td>0.6560</td></tr>
+            <tr><td>Velocidad angular (w)</td><td>MAE</td><td>0.3465</td></tr>
+            <tr><td>Velocidad angular (w)</td><td>R²</td><td>0.6158</td></tr>
+        </tbody>
+        </table>
+    </p>
+    <video controls width="800">
+        <source src="Videos/my_video11.mp4" type="video/mp4">
+        Tu navegador no puede reproducir este vídeo.
+    </video>
+    <p>
+        En este modelo se ha usado balanceo, y esta vez si parece que ayuda bastante al modelo. Además, al reducir los datos se entrena bastante más rápido:
+        <table border="1">
+        <thead>
+            <tr>
+                <th>Tipo de dato</th>
+                <th>Métrica</th>
+                <th>Resultado</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr><td>Entrenamiento</td><td>Época</td><td>43</td></tr>
+            <tr><td>Entrenamiento</td><td>Train</td><td>0.2251</td></tr>
+            <tr><td>Entrenamiento</td><td>Validación</td><td>0.1324</td></tr>
+            <tr><td>Velocidad lineal (v)</td><td>MSE</td><td>0.0315</td></tr>
+            <tr><td>Velocidad lineal (v)</td><td>MAE</td><td>0.0924</td></tr>
+            <tr><td>Velocidad lineal (v)</td><td>R²</td><td>0.9432</td></tr>
+            <tr><td>Velocidad angular (w)</td><td>MSE</td><td>0.7692</td></tr>
+            <tr><td>Velocidad angular (w)</td><td>MAE</td><td>0.4378</td></tr>
+            <tr><td>Velocidad angular (w)</td><td>R²</td><td>0.5495</td></tr>
+        </tbody>
+        </table>
+    </p>
+    <video controls width="800">
+        <source src="Videos/my_video_b1.mp4" type="video/mp4">
+        Tu navegador no puede reproducir este vídeo.
+    </video>
+    
 </body>
 </html>
